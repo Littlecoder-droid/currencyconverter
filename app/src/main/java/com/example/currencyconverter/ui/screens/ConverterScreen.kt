@@ -9,16 +9,21 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.currencyconverter.data.local.FavoritePairEntity
 import com.example.currencyconverter.ui.theme.isLandscape
 import com.example.currencyconverter.viewmodel.CurrencyViewModel
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,11 +31,11 @@ fun ConverterScreen(
     viewModel: CurrencyViewModel,
     onOpenDrawer: () -> Unit
 ) {
-    val currencies by viewModel.currencies.collectAsStateWithLifecycle()
-    val converted by viewModel.convertedAmount.collectAsStateWithLifecycle()
-    val loading by viewModel.loading.collectAsStateWithLifecycle()
-    val error by viewModel.error.collectAsStateWithLifecycle()
-    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val currencies by viewModel.currencies.observeAsState(emptyMap())
+    val converted by viewModel.convertedAmount.observeAsState()
+    val loading by viewModel.loading.observeAsState(false)
+    val error by viewModel.error.observeAsState()
+    val favorites by viewModel.favorites.observeAsState(emptyList())
 
     var amount by remember { mutableStateOf("1") }
     var fromCurrency by remember { mutableStateOf("USD") }
@@ -171,7 +176,7 @@ private fun ResultCard(value: Double, currency: String) {
 private fun FavoriteButton(
     from: String,
     to: String,
-    favorites: List<com.example.currencyconverter.data.local.FavoritePairEntity>,
+    favorites: List<FavoritePairEntity>,
     viewModel: CurrencyViewModel
 ) {
     val existing = favorites.find { it.fromCurrency == from && it.toCurrency == to }
