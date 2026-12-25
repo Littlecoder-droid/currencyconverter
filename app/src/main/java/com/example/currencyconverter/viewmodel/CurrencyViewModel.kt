@@ -55,6 +55,14 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
         "SOL" to "solana"
     )
 
+    private val cryptoNames = mapOf(
+        "BTC" to "Биткоин",
+        "ETH" to "Эфириум",
+        "USDT" to "Тезер",
+        "BNB" to "Бинанс Коин",
+        "SOL" to "Солана"
+    )
+
     fun loadCurrencies() {
         viewModelScope.launch {
             _loading.value = true
@@ -69,7 +77,7 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
 
                 response.valute.forEach { (code, currency) ->
                     map[code] = currency.value / currency.nominal
-                    names[code] = code
+                    names[code] = currency.name
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Ошибка загрузки курсов ЦБ РФ"
@@ -85,11 +93,10 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
                     val rubPrice = cryptoResponse[id]?.get("rub")
                     if (rubPrice != null) {
                         map[ticker] = rubPrice
-                        names[ticker] = ticker
+                        names[ticker] = cryptoNames[ticker] ?: ticker
                     }
                 }
             } catch (e: Exception) {
-                // Если CoinGecko упал — фиатные курсы всё равно остаются рабочими
                 _error.value = "Крипто-курсы не загружены: ${e.message}"
             }
 
