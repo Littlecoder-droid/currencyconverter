@@ -30,22 +30,35 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
 
     private val repository = CurrencyRepository(cbrApi, AppDatabase.getDatabase(application))
 
-    private val _currencies = MutableLiveData<Map<String, String>>()
-    val currencies: LiveData<Map<String, String>> = _currencies
+    // --- Фиатные валюты ---
+    private val _fiatCurrencies = MutableLiveData<Map<String, String>>()
+    val fiatCurrencies: LiveData<Map<String, String>> = _fiatCurrencies
 
-    private val _convertedAmount = MutableLiveData<Double?>()
-    val convertedAmount: LiveData<Double?> = _convertedAmount
+    private val _fiatConverted = MutableLiveData<Double?>()
+    val fiatConverted: LiveData<Double?> = _fiatConverted
 
-    private val _loading = MutableLiveData<Boolean>()
-    val loading: LiveData<Boolean> = _loading
+    private val _fiatLoading = MutableLiveData<Boolean>()
+    val fiatLoading: LiveData<Boolean> = _fiatLoading
 
+    // --- Криптовалюты ---
+    private val _cryptoCurrencies = MutableLiveData<Map<String, String>>()
+    val cryptoCurrencies: LiveData<Map<String, String>> = _cryptoCurrencies
+
+    private val _cryptoConverted = MutableLiveData<Double?>()
+    val cryptoConverted: LiveData<Double?> = _cryptoConverted
+
+    private val _cryptoLoading = MutableLiveData<Boolean>()
+    val cryptoLoading: LiveData<Boolean> = _cryptoLoading
+
+    // --- Общее ---
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
     val favorites: LiveData<List<FavoritePairEntity>> = repository.getFavorites()
 
-    // rates[код] = сколько рублей за 1 единицу валюты/крипты
-    private var rates: Map<String, Double> = emptyMap()
+    // Курсы к рублю: fiatRates["USD"] = 95.5, cryptoRates["BTC"] = 6500000.0
+    private var fiatRates: Map<String, Double> = emptyMap()
+    private var cryptoRates: Map<String, Double> = emptyMap()
 
     private val cryptoIds = mapOf(
         "BTC" to "bitcoin",
@@ -63,58 +76,82 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
         "SOL" to "Солана"
     )
 
-    fun loadCurrencies() {
+    fun loadFiatCurrencies() {
         viewModelScope.launch {
-            _loading.value = true
-            val map = mutableMapOf<String, Double>()
-            val names = mutableMapOf<String, String>()
-
-            // --- Фиатные валюты ЦБ РФ ---
+            _fiatLoading.value = true
             try {
                 val response = repository.getDailyRates()
+                val map = mutableMapOf<String, Double>()
+                val names = mutableMapOf<String, String>()
+
                 map["RUB"] = 1.0
                 names["RUB"] = "Российский рубль"
 
                 response.valute.forEach { (code, currency) ->
                     map[code] = currency.value / currency.nominal
-                    names[code] = currency.name
+                    names[code] = currency.name ?: code
                 }
+
+                fiatRates = map
+                _fiatCurrencies.value = names
+                _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message ?: "Ошибка загрузки курсов ЦБ РФ"
+            } finally {
+                _fiatLoading.value = false
             }
+        }
+    }
 
-            // --- Криптовалюты CoinGecko ---
+    fun loadCryptoCurrencies() {
+        viewModelScope.launch {
+            _cryptoLoading.value = true
             try {
-                val cryptoResponse = coinGeckoApi.getCryptoPrices(
+                val response = coinGeckoApi.getCryptoPrices(
                     ids = cryptoIds.values.joinToString(","),
                     vs = "rub"
                 )
+                val map = mutableMapOf<String, Double>()
+                val names = mutableMapOf<String, String>()
+
                 cryptoIds.forEach { (ticker, id) ->
-                    val rubPrice = cryptoResponse[id]?.get("rub")
+                    val rubPrice = response[id]?.get("rub")
                     if (rubPrice != null) {
                         map[ticker] = rubPrice
                         names[ticker] = cryptoNames[ticker] ?: ticker
                     }
                 }
-            } catch (e: Exception) {
-                _error.value = "Крипто-курсы не загружены: ${e.message}"
-            }
 
-            rates = map
-            _currencies.value = names
-            _loading.value = false
+                cryptoRates = map
+                _cryptoCurrencies.value = names
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Ошибка загрузки крипто-курсов"
+            } finally {
+                _cryptoLoading.value = false
+            }
         }
     }
 
-    fun convert(amount: Double, from: String, to: String) {
-        val fromRate = rates[from]
-        val toRate = rates[to]
+    fun convertFiat(amount: Double, from: String, to: String) {
+        val fromRate = fiatRates[from]
+        val toRate = fiatRates[to]
         if (fromRate == null || toRate == null) {
             _error.value = "Курс для выбранной валюты не загружен"
             return
         }
-        val rub = amount * fromRate
-        _convertedAmount.value = rub / toRate
+        _fiatConverted.value = amount * fromRate / toRate
+        _error.value = null
+    }
+
+    fun convertCrypto(amount: Double, from: String, to: String) {
+        val fromRate = cryptoRates[from]
+        val toRate = cryptoRates[to]
+        if (fromRate == null || toRate == null) {
+            _error.value = "Курс для выбранной криптовалюты не загружен"
+            return
+        }
+        _cryptoConverted.value = amount * fromRate / toRate
         _error.value = null
     }
 
