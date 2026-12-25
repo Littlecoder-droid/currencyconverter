@@ -10,4 +10,5 @@ data class CbrResponse(
 data class CbrCurrency(
     @SerializedName("Value") val value: Double,
     @SerializedName("Nominal") val nominal: Int
+    @SerializedName("Name") val name: String
 )
