@@ -3,7 +3,7 @@ package com.example.currencyconverter.data.repository
 import com.example.currencyconverter.data.local.AppDatabase
 import com.example.currencyconverter.data.local.FavoritePairEntity
 import com.example.currencyconverter.data.remote.ApiService
-import com.example.currencyconverter.data.remote.CurrencyResponse
+import com.example.currencyconverter.data.remote.CbrResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -13,12 +13,8 @@ class CurrencyRepository(
 ) {
     private val dao = database.favoritePairDao()
 
-    suspend fun getCurrencies(): Map<String, String> = withContext(Dispatchers.IO) {
-        api.getCurrencies()
-    }
-
-    suspend fun convert(from: String, to: String): CurrencyResponse = withContext(Dispatchers.IO) {
-        api.getLatestRates(from, to)
+    suspend fun getDailyRates(): CbrResponse = withContext(Dispatchers.IO) {
+        api.getDailyRates()
     }
 
     fun getFavorites() = dao.getAll()
