@@ -26,19 +26,21 @@ fun CryptoConverterScreen(
     viewModel: CurrencyViewModel,
     onOpenDrawer: () -> Unit
 ) {
-    val currencies by viewModel.cryptoCurrencies.observeAsState(emptyMap())
+    val fromCurrencies by viewModel.cryptoCurrencies.observeAsState(emptyMap())
+    val toCurrencies by viewModel.allTargets.observeAsState(emptyMap())
     val converted by viewModel.cryptoConverted.observeAsState()
     val loading by viewModel.cryptoLoading.observeAsState(false)
     val error by viewModel.error.observeAsState()
 
     var amount by remember { mutableStateOf("1") }
     var fromCurrency by remember { mutableStateOf("BTC") }
-    var toCurrency by remember { mutableStateOf("ETH") }
+    var toCurrency by remember { mutableStateOf("RUB") }
     var showFromPicker by remember { mutableStateOf(false) }
     var showToPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (currencies.isEmpty()) viewModel.loadCryptoCurrencies()
+        if (fromCurrencies.isEmpty()) viewModel.loadCryptoCurrencies()
+        if (toCurrencies.isEmpty()) viewModel.loadFiatCurrencies()
     }
 
     Scaffold(
@@ -80,10 +82,27 @@ fun CryptoConverterScreen(
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CryptoConvertButton(loading) {
-                        viewModel.convertCrypto(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
+                    Button(
+                        onClick = {
+                            viewModel.convertCrypto(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !loading
+                    ) {
+                        if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Text("Конвертировать")
                     }
-                    converted?.let { CryptoResultCard(it, toCurrency) }
+                    converted?.let {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("Результат", style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    "%.8f %s".format(it, toCurrency),
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                            }
+                        }
+                    }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -114,10 +133,27 @@ fun CryptoConverterScreen(
                     }
                     CurrencySelector("В", toCurrency, { showToPicker = true }, Modifier.weight(1f))
                 }
-                CryptoConvertButton(loading) {
-                    viewModel.convertCrypto(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
+                Button(
+                    onClick = {
+                        viewModel.convertCrypto(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !loading
+                ) {
+                    if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Text("Конвертировать")
                 }
-                converted?.let { CryptoResultCard(it, toCurrency) }
+                converted?.let {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Результат", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                "%.8f %s".format(it, toCurrency),
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+                    }
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
@@ -125,41 +161,16 @@ fun CryptoConverterScreen(
 
     if (showFromPicker) {
         CurrencyPickerSheet(
-            currencies = currencies,
+            currencies = fromCurrencies,
             onSelect = { fromCurrency = it; showFromPicker = false },
             onDismiss = { showFromPicker = false }
         )
     }
     if (showToPicker) {
         CurrencyPickerSheet(
-            currencies = currencies,
+            currencies = toCurrencies,
             onSelect = { toCurrency = it; showToPicker = false },
             onDismiss = { showToPicker = false }
         )
-    }
-}
-
-@Composable
-private fun CryptoConvertButton(loading: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !loading
-    ) {
-        if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        else Text("Конвертировать")
-    }
-}
-
-@Composable
-private fun CryptoResultCard(value: Double, currency: String) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Результат", style = MaterialTheme.typography.labelMedium)
-            Text(
-                "%.8f %s".format(value, currency),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        }
     }
 }
