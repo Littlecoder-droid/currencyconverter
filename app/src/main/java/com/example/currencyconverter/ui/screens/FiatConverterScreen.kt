@@ -26,13 +26,13 @@ import com.example.currencyconverter.viewmodel.CurrencyViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConverterScreen(
+fun FiatConverterScreen(
     viewModel: CurrencyViewModel,
     onOpenDrawer: () -> Unit
 ) {
-    val currencies by viewModel.currencies.observeAsState(emptyMap())
-    val converted by viewModel.convertedAmount.observeAsState()
-    val loading by viewModel.loading.observeAsState(false)
+    val currencies by viewModel.fiatCurrencies.observeAsState(emptyMap())
+    val converted by viewModel.fiatConverted.observeAsState()
+    val loading by viewModel.fiatLoading.observeAsState(false)
     val error by viewModel.error.observeAsState()
     val favorites by viewModel.favorites.observeAsState(emptyList())
 
@@ -43,13 +43,13 @@ fun ConverterScreen(
     var showToPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (currencies.isEmpty()) viewModel.loadCurrencies()
+        if (currencies.isEmpty()) viewModel.loadFiatCurrencies()
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Конвертер") },
+                title = { Text("Валюты") },
                 navigationIcon = {
                     IconButton(onClick = onOpenDrawer) {
                         Icon(Icons.Default.Menu, contentDescription = "Меню")
@@ -86,7 +86,7 @@ fun ConverterScreen(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ConvertButton(loading) {
-                        viewModel.convert(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
+                        viewModel.convertFiat(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
                     }
                     converted?.let { ResultCard(it, toCurrency) }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -121,7 +121,7 @@ fun ConverterScreen(
                     CurrencySelector("В", toCurrency, { showToPicker = true }, Modifier.weight(1f))
                 }
                 ConvertButton(loading) {
-                    viewModel.convert(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
+                    viewModel.convertFiat(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
                 }
                 converted?.let { ResultCard(it, toCurrency) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
