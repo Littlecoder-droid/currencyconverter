@@ -30,7 +30,8 @@ fun FiatConverterScreen(
     viewModel: CurrencyViewModel,
     onOpenDrawer: () -> Unit
 ) {
-    val currencies by viewModel.fiatCurrencies.observeAsState(emptyMap())
+    val fromCurrencies by viewModel.fiatCurrencies.observeAsState(emptyMap())
+    val toCurrencies by viewModel.allTargets.observeAsState(emptyMap())
     val converted by viewModel.fiatConverted.observeAsState()
     val loading by viewModel.fiatLoading.observeAsState(false)
     val error by viewModel.error.observeAsState()
@@ -43,7 +44,8 @@ fun FiatConverterScreen(
     var showToPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (currencies.isEmpty()) viewModel.loadFiatCurrencies()
+        if (fromCurrencies.isEmpty()) viewModel.loadFiatCurrencies()
+        if (toCurrencies.isEmpty()) viewModel.loadCryptoCurrencies()
     }
 
     Scaffold(
@@ -58,6 +60,37 @@ fun FiatConverterScreen(
             )
         }
     ) { padding ->
+        val content: @Composable () -> Unit = {
+            OutlinedTextField(
+                value = amount,
+                onValueChange = { amount = it },
+                label = { Text("Сумма") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CurrencySelector("Из", fromCurrency, { showFromPicker = true }, Modifier.weight(1f))
+                IconButton(onClick = {
+                    val temp = fromCurrency
+                    fromCurrency = toCurrency
+                    toCurrency = temp
+                }) {
+                    Icon(Icons.Default.SwapHoriz, contentDescription = "Поменять")
+                }
+                CurrencySelector("В", toCurrency, { showToPicker = true }, Modifier.weight(1f))
+            }
+            ConvertButton(loading) {
+                viewModel.convertFiat(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
+            }
+            converted?.let { ResultCard(it, toCurrency) }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            FavoriteButton(fromCurrency, toCurrency, favorites, viewModel)
+        }
+
         if (isLandscape()) {
             Row(
                 modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp),
@@ -98,48 +131,21 @@ fun FiatConverterScreen(
                 modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it },
-                    label = { Text("Сумма") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CurrencySelector("Из", fromCurrency, { showFromPicker = true }, Modifier.weight(1f))
-                    IconButton(onClick = {
-                        val temp = fromCurrency
-                        fromCurrency = toCurrency
-                        toCurrency = temp
-                    }) {
-                        Icon(Icons.Default.SwapHoriz, contentDescription = "Поменять")
-                    }
-                    CurrencySelector("В", toCurrency, { showToPicker = true }, Modifier.weight(1f))
-                }
-                ConvertButton(loading) {
-                    viewModel.convertFiat(amount.toDoubleOrNull() ?: 0.0, fromCurrency, toCurrency)
-                }
-                converted?.let { ResultCard(it, toCurrency) }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                FavoriteButton(fromCurrency, toCurrency, favorites, viewModel)
+                content()
             }
         }
     }
 
     if (showFromPicker) {
         CurrencyPickerSheet(
-            currencies = currencies,
+            currencies = fromCurrencies,
             onSelect = { fromCurrency = it; showFromPicker = false },
             onDismiss = { showFromPicker = false }
         )
     }
     if (showToPicker) {
         CurrencyPickerSheet(
-            currencies = currencies,
+            currencies = toCurrencies,
             onSelect = { toCurrency = it; showToPicker = false },
             onDismiss = { showToPicker = false }
         )
@@ -164,7 +170,7 @@ private fun ResultCard(value: Double, currency: String) {
         Column(Modifier.padding(16.dp)) {
             Text("Результат", style = MaterialTheme.typography.labelMedium)
             Text(
-                "%.2f %s".format(value, currency),
+                "%.6f %s".format(value, currency),
                 style = MaterialTheme.typography.headlineMedium
             )
         }
