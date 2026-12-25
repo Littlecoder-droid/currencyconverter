@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.currencyconverter.data.local.AppDatabase
 import com.example.currencyconverter.data.local.FavoritePairEntity
 import com.example.currencyconverter.data.remote.ApiService
+import com.example.currencyconverter.data.remote.CoinGeckoApi
 import com.example.currencyconverter.data.repository.CurrencyRepository
 import kotlinx.coroutines.launch
 import retrofit2.Retrofit
@@ -15,13 +16,19 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 class CurrencyViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val api: ApiService = Retrofit.Builder()
+    private val cbrApi: ApiService = Retrofit.Builder()
         .baseUrl("https://www.cbr-xml-daily.ru/")
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(ApiService::class.java)
 
-    private val repository = CurrencyRepository(api, AppDatabase.getDatabase(application))
+    private val coinGeckoApi: CoinGeckoApi = Retrofit.Builder()
+        .baseUrl("https://api.coingecko.com/")
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(CoinGeckoApi::class.java)
+
+    private val repository = CurrencyRepository(cbrApi, AppDatabase.getDatabase(application))
 
     private val _currencies = MutableLiveData<Map<String, String>>()
     val currencies: LiveData<Map<String, String>> = _currencies
@@ -37,18 +44,26 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
 
     val favorites: LiveData<List<FavoritePairEntity>> = repository.getFavorites()
 
-    // rates[код] = сколько рублей за 1 единицу валюты
+    // rates[код] = сколько рублей за 1 единицу валюты/крипты
     private var rates: Map<String, Double> = emptyMap()
+
+    private val cryptoIds = mapOf(
+        "BTC" to "bitcoin",
+        "ETH" to "ethereum",
+        "USDT" to "tether",
+        "BNB" to "binancecoin",
+        "SOL" to "solana"
+    )
 
     fun loadCurrencies() {
         viewModelScope.launch {
             _loading.value = true
+            val map = mutableMapOf<String, Double>()
+            val names = mutableMapOf<String, String>()
+
+            // --- Фиатные валюты ЦБ РФ ---
             try {
                 val response = repository.getDailyRates()
-                val map = mutableMapOf<String, Double>()
-                val names = mutableMapOf<String, String>()
-
-                // Рубль — базовая валюта
                 map["RUB"] = 1.0
                 names["RUB"] = "Российский рубль"
 
@@ -56,15 +71,31 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
                     map[code] = currency.value / currency.nominal
                     names[code] = code
                 }
-
-                rates = map
-                _currencies.value = names
-                _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message ?: "Ошибка загрузки курсов ЦБ РФ"
-            } finally {
-                _loading.value = false
             }
+
+            // --- Криптовалюты CoinGecko ---
+            try {
+                val cryptoResponse = coinGeckoApi.getCryptoPrices(
+                    ids = cryptoIds.values.joinToString(","),
+                    vs = "rub"
+                )
+                cryptoIds.forEach { (ticker, id) ->
+                    val rubPrice = cryptoResponse[id]?.get("rub")
+                    if (rubPrice != null) {
+                        map[ticker] = rubPrice
+                        names[ticker] = ticker
+                    }
+                }
+            } catch (e: Exception) {
+                // Если CoinGecko упал — фиатные курсы всё равно остаются рабочими
+                _error.value = "Крипто-курсы не загружены: ${e.message}"
+            }
+
+            rates = map
+            _currencies.value = names
+            _loading.value = false
         }
     }
 
