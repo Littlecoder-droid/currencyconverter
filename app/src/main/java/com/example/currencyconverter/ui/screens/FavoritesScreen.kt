@@ -9,9 +9,9 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.currencyconverter.viewmodel.CurrencyViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -20,7 +20,7 @@ fun FavoritesScreen(
     viewModel: CurrencyViewModel,
     onOpenDrawer: () -> Unit
 ) {
-    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val favorites by viewModel.favorites.observeAsState(emptyList())
 
     Scaffold(
         topBar = {

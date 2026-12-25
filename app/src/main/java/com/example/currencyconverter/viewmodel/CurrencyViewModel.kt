@@ -16,7 +16,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 class CurrencyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val api: ApiService = Retrofit.Builder()
-        .baseUrl("https://api.frankfurter.app/")
+        .baseUrl("https://api.frankfurter.dev/v1/")
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(ApiService::class.java)
