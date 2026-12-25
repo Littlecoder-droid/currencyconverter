@@ -1,0 +1,74 @@
+package com.example.currencyconverter.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
+import com.example.currencyconverter.data.local.AppDatabase
+import com.example.currencyconverter.data.local.FavoritePairEntity
+import com.example.currencyconverter.data.remote.ApiService
+import com.example.currencyconverter.data.repository.CurrencyRepository
+import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+class CurrencyViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val api: ApiService = Retrofit.Builder()
+        .baseUrl("https://api.frankfurter.app/")
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(ApiService::class.java)
+
+    private val repository = CurrencyRepository(api, AppDatabase.getDatabase(application))
+
+    private val _currencies = MutableLiveData<Map<String, String>>()
+    val currencies: LiveData<Map<String, String>> = _currencies
+
+    private val _convertedAmount = MutableLiveData<Double?>()
+    val convertedAmount: LiveData<Double?> = _convertedAmount
+
+    private val _loading = MutableLiveData<Boolean>()
+    val loading: LiveData<Boolean> = _loading
+
+    private val _error = MutableLiveData<String?>()
+    val error: LiveData<String?> = _error
+
+    val favorites: LiveData<List<FavoritePairEntity>> = repository.getFavorites()
+
+    fun loadCurrencies() {
+        viewModelScope.launch {
+            try {
+                _currencies.value = repository.getCurrencies()
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Ошибка загрузки валют"
+            }
+        }
+    }
+
+    fun convert(amount: Double, from: String, to: String) {
+        viewModelScope.launch {
+            _loading.value = true
+            try {
+                val response = repository.convert(from, to)
+                val rate = response.rates[to] ?: 1.0
+                _convertedAmount.value = amount * rate
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Ошибка конвертации"
+            } finally {
+                _loading.value = false
+            }
+        }
+    }
+
+    fun addFavorite(from: String, to: String) {
+        viewModelScope.launch { repository.addFavorite(from, to) }
+    }
+
+    fun removeFavorite(pair: FavoritePairEntity) {
+        viewModelScope.launch { repository.removeFavorite(pair) }
+    }
+}
