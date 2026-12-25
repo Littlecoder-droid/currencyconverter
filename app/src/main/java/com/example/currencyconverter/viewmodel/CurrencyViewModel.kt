@@ -30,27 +30,31 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
 
     private val repository = CurrencyRepository(cbrApi, AppDatabase.getDatabase(application))
 
-    // --- Фиатные валюты ---
+    // --- Списки для «Из» ---
     private val _fiatCurrencies = MutableLiveData<Map<String, String>>()
     val fiatCurrencies: LiveData<Map<String, String>> = _fiatCurrencies
 
-    private val _fiatConverted = MutableLiveData<Double?>()
-    val fiatConverted: LiveData<Double?> = _fiatConverted
-
-    private val _fiatLoading = MutableLiveData<Boolean>()
-    val fiatLoading: LiveData<Boolean> = _fiatLoading
-
-    // --- Криптовалюты ---
     private val _cryptoCurrencies = MutableLiveData<Map<String, String>>()
     val cryptoCurrencies: LiveData<Map<String, String>> = _cryptoCurrencies
+
+    // --- Объединённый список для «В» (фиат + крипта) ---
+    private val _allTargets = MutableLiveData<Map<String, String>>()
+    val allTargets: LiveData<Map<String, String>> = _allTargets
+
+    // --- Результаты ---
+    private val _fiatConverted = MutableLiveData<Double?>()
+    val fiatConverted: LiveData<Double?> = _fiatConverted
 
     private val _cryptoConverted = MutableLiveData<Double?>()
     val cryptoConverted: LiveData<Double?> = _cryptoConverted
 
+    // --- Загрузка и ошибки ---
+    private val _fiatLoading = MutableLiveData<Boolean>()
+    val fiatLoading: LiveData<Boolean> = _fiatLoading
+
     private val _cryptoLoading = MutableLiveData<Boolean>()
     val cryptoLoading: LiveData<Boolean> = _cryptoLoading
 
-    // --- Общее ---
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
@@ -59,6 +63,9 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
     // Курсы к рублю: fiatRates["USD"] = 95.5, cryptoRates["BTC"] = 6500000.0
     private var fiatRates: Map<String, Double> = emptyMap()
     private var cryptoRates: Map<String, Double> = emptyMap()
+
+    // Объединённые названия: код -> русское название
+    private val allNames = mutableMapOf<String, String>()
 
     private val cryptoIds = mapOf(
         "BTC" to "bitcoin",
@@ -94,6 +101,8 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
 
                 fiatRates = map
                 _fiatCurrencies.value = names
+                allNames.putAll(names)
+                _allTargets.value = allNames.toMap()
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message ?: "Ошибка загрузки курсов ЦБ РФ"
@@ -124,6 +133,8 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
 
                 cryptoRates = map
                 _cryptoCurrencies.value = names
+                allNames.putAll(names)
+                _allTargets.value = allNames.toMap()
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message ?: "Ошибка загрузки крипто-курсов"
@@ -133,9 +144,16 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Универсальная конвертация: ищет курс в fiatRates или cryptoRates.
+     * from и to могут быть любого типа (фиат или крипта).
+     */
+    private fun findRate(code: String): Double? =
+        fiatRates[code] ?: cryptoRates[code]
+
     fun convertFiat(amount: Double, from: String, to: String) {
-        val fromRate = fiatRates[from]
-        val toRate = fiatRates[to]
+        val fromRate = findRate(from)
+        val toRate = findRate(to)
         if (fromRate == null || toRate == null) {
             _error.value = "Курс для выбранной валюты не загружен"
             return
@@ -145,10 +163,10 @@ class CurrencyViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun convertCrypto(amount: Double, from: String, to: String) {
-        val fromRate = cryptoRates[from]
-        val toRate = cryptoRates[to]
+        val fromRate = findRate(from)
+        val toRate = findRate(to)
         if (fromRate == null || toRate == null) {
-            _error.value = "Курс для выбранной криптовалюты не загружен"
+            _error.value = "Курс для выбранной валюты не загружен"
             return
         }
         _cryptoConverted.value = amount * fromRate / toRate
